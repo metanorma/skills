@@ -48,34 +48,72 @@ rules in standoc-models#77 are laws.
   punctuation profile is likely public. Private flavour gems must not
   become the home of conventions other flavours need.
 
-## The generic-chain flavour skeleton (works today)
+## The new-style flavour skeleton (the only flavour shape since 2026-12)
 
-The fastest path to a registering, compiling flavour — mirror
-metanorma-iho's shape with thin bodies:
+**A new-style flavour has NO `lib/isodoc` directory at all** — no
+`IsoDoc::<Id>::*Convert` classes, no `init.rb`/`i18n.rb` plumbing, no
+isodoc converter inheritance. Ronald's ruling (2026-12-11) while
+reviewing metanorma-bsh: "you are not supposed to have lib/isodoc at
+all in metanorma-bsh because this is new style". Reference
+implementations, both working end to end: **metanorma-oiml** (the
+pattern) and **metanorma-bsh** (generic-chain, specs green, full sample
+build). Everything lives under `lib/metanorma/<id>/`:
 
-- gemspec: base-flavour gem + `pubid` (constraints = OWNER);
-  `allowed_push_host` = `https://rubygems.pkg.github.com/metanorma`;
+- gemspec: base-flavour gem + `pubid` + `uniword` (DOCX) constraints =
+  OWNER; `allowed_push_host` = `https://rubygems.pkg.github.com/metanorma`;
   `rubygems_mfa_required`.
-- **`metanorma.yml` at the gem repo root** — this is load-bearing:
+- **`metanorma.yml` at the gem repo root — load-bearing**:
   `Metanorma::<Id>::Configuration < Metanorma::Generic::Configuration`
   auto-loads it on initialize (the `inherited` hook records the
   subclass's `_file` and looks for `metanorma.yml` two directories up).
   `metanorma_name: <id>` is what makes `Registry.register` key the
-  processor correctly — `Metanorma::Generic::Processor#initialize`
-  derives `short` from `configuration.metanorma_name`, falling back to
+  processor — `Metanorma::Generic::Processor#initialize` derives
+  `short` from `configuration.metanorma_name`, falling back to
   `:generic`, which silently collides with the generic processor. Set
   `formats` as an explicit hash (a hash short-circuits the default
   `%w(html doc)` + DummyProcessor merge).
 - entry `lib/metanorma-<id>.rb`: requires converter/cleanup/validate,
-  the isodoc converters, version, then
-  `Metanorma::Registry.instance.register(Processor)` behind
+  `metanorma/bsh/document` (the flavor-table registration), version,
+  then `Metanorma::Registry.instance.register(Processor)` behind
   `if defined? Metanorma::Registry`.
-- `lib/metanorma/<id>.rb`: `Configuration` subclass + `configure {}`,
-  registers at file end.
-- converter: `< Metanorma::Generic::Converter`, `register_for "<id>"`,
-  wires `IsoDoc::<Id>` converter classes.
-- isodoc layer: thin subclasses of the Generic converters +
-  `Init#i18n_init`/`flavor_i18nyaml` for per-language i18n YAMLs.
+- `lib/metanorma/<id>.rb`: `Configuration` subclass + `configure {}`
+  + autoloads for the slices.
+- `converter.rb`: `< Metanorma::Generic::Converter`,
+  `register_for "<id>"`; its converter factories return the flavour's
+  own render slices (never IsoDoc classes).
+- `document.rb`: `Registers::Setup` (lutaml global register
+  `:<id>_document`, fallback to the base family) + `Document::Root`
+  (`lutaml_default_register :<id>_document`) + the one
+  `Metanorma::Core::Flavors.register(Flavor.new(name:, gem:,
+  model_root:, renderers: { html:, doc:, pdf: }, html_engine:
+  :document))` + `Metanorma::Html::Theme.register_themes_dir`.
+- `docx.rb` + `docx/render.rb`: Word output through **uniword**
+  (`Uniword::Builder::DocumentBuilder` → `Uniword::DocumentWriter`),
+  the presentation XML parsed with **moxml** — never Nokogiri. The
+  `doc` format symbol keeps the house extension; the bytes are the
+  DOCX package.
+- `pdf.rb` + `pdf/render.rb` + `pdf/xsl/<id>.xsl`: print output via the
+  shared XSL-FO engine (`Metanorma::Output::XslfoPdf` → mn2pdf jar:
+  Saxon + FOP; Java on build machines); `--param baseassetpath=` and
+  `options.dig(:mn2pdf, :font_manifest)` passed through.
+- `html.rb` + `html/renderer.rb` + `themes/<id>/theme.yaml`: the
+  model-driven renderer `< Metanorma::Html::StandardRenderer` with
+  `register_render "Metanorma::<Id>::Document::Root",
+  :render_standard_document`.
+- `output.rb`: the compile legs the shared engines serve today (HTML
+  and presentation XML call `IsoDoc::Generic::*Convert` configured with
+  the flavour's own `i18nyaml` paths — shared classes, not flavour
+  IsoDoc subclasses).
+- `i18n/<lang>.yaml`: the flavour's document strings, referenced from
+  `metanorma.yml i18nyaml:` and `output.rb`.
+- `document-style/<lang>-<id>.yml`: the DocumentStyle profile —
+  **may be private to the flavour gem** (owner policy).
+- Compile legs still route through `Processor#output` per format; the
+  harness renderer is registered for the model-driven path.
+
+The legacy iho/generic layout — `lib/isodoc/<id>/` thin converter
+subclasses + `Init#i18n_init` + i18n YAMLs under isodoc — is the OLD
+architecture; do not copy it into new flavours.
 
 ## Component inventory
 
@@ -99,7 +137,7 @@ metanorma-iho's shape with thin bodies:
 |---|---|---|
 | gem `metanorma.yml` (repo root) | Required | `metanorma_name`, org names, `formats` hash, `i18nyaml` map, doctypes, `fonts_manifest`; later: `document_namespace`, `xml_root_tag`, `validate_rng_file`, html/word stylesheets, boilerplate, docid_template |
 | entry + module + version | Required | Registry registration in both, guarded |
-| `processor.rb` | Required | `< Generic::Processor`; routes output formats to IsoDoc classes |
+| `processor.rb` | Required | `< Generic::Processor`; routes each format to the flavour's render slices (`Metanorma::<F>::{Docx,Pdf}::Render`, `Output.*`) |
 | `converter.rb` | Required | `< Generic::Converter`, `register_for`, converter wiring |
 | `front.rb`, `front_id.rb` | Required when metadata/identifiers are custom | pubid monogem namespace via `base_pubid` |
 | `cleanup.rb`, `validate.rb` | Required (may start thin) | + `validation_profile/house-style.yml`, `<id>-style.yml` |
