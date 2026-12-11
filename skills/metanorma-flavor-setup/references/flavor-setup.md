@@ -1,0 +1,143 @@
+# Flavour setup reference
+
+Verified against the live stack (2026-12): metanorma-bsi v1.8.1,
+metanorma-generic, metanorma-iho, the pubid/relaton monorepos,
+metanorma-document, metanorma-core. Required = every flavour;
+Optional = flavour's choice; Decision = owner gate.
+
+## The generic-chain flavour skeleton (works today)
+
+The fastest path to a registering, compiling flavour — mirror
+metanorma-iho's shape with thin bodies:
+
+- gemspec: base-flavour gem + `pubid` (constraints = OWNER);
+  `allowed_push_host` = `https://rubygems.pkg.github.com/metanorma`;
+  `rubygems_mfa_required`.
+- **`metanorma.yml` at the gem repo root** — this is load-bearing:
+  `Metanorma::<Id>::Configuration < Metanorma::Generic::Configuration`
+  auto-loads it on initialize (the `inherited` hook records the
+  subclass's `_file` and looks for `metanorma.yml` two directories up).
+  `metanorma_name: <id>` is what makes `Registry.register` key the
+  processor correctly — `Metanorma::Generic::Processor#initialize`
+  derives `short` from `configuration.metanorma_name`, falling back to
+  `:generic`, which silently collides with the generic processor. Set
+  `formats` as an explicit hash (a hash short-circuits the default
+  `%w(html doc)` + DummyProcessor merge).
+- entry `lib/metanorma-<id>.rb`: requires converter/cleanup/validate,
+  the isodoc converters, version, then
+  `Metanorma::Registry.instance.register(Processor)` behind
+  `if defined? Metanorma::Registry`.
+- `lib/metanorma/<id>.rb`: `Configuration` subclass + `configure {}`,
+  registers at file end.
+- converter: `< Metanorma::Generic::Converter`, `register_for "<id>"`,
+  wires `IsoDoc::<Id>` converter classes.
+- isodoc layer: thin subclasses of the Generic converters +
+  `Init#i18n_init`/`flavor_i18nyaml` for per-language i18n YAMLs.
+
+## Component inventory
+
+### Repositories
+
+| Component | Status | Repo | Notes |
+|---|---|---|---|
+| Flavour gem | Required | `metanorma/metanorma-<id>` (private for clients) | templates: metanorma-bsi (ISO-chain), metanorma-generic (minimal), metanorma-iho (generic-chain) |
+| Samples repo | Required | `metanorma/mn-samples-<id>` | source pair + converted encodes + `metanorma.yml` |
+| Templates repo | Required | `metanorma/mn-templates-<id>` | authoring templates for `metanorma new -t <id> -d <doctype>` (per-doctype dirs; see mn-templates-iho) |
+| Private assets | Decision | `metanorma/private-assets-<id>` or `<client>-brand-assets` | ALL provided files: brand guides, fonts, logos, source documents; always private; releases hold font zips + sha256 |
+| Fontist formulas | Decision (corporate fonts) | `metanorma/fontist-formulas-private` | per-family formula; `resources` → GitHub API asset URL + `Accept: application/octet-stream` + Bearer token (bsi_gesta.yml pattern); declared-weights canary |
+| pubid namespace | Decision | in-tree in the pubid monogem (`pubid/pubid`): `lib/pubid/<id>.rb` + dir + `Pubid::Registry.register(:<id>, Pubid::<Id>)` | per-org gems frozen legacy at 1.15.x |
+| relaton adapter | Decision (usually NO) | in-tree in the relaton monogem (`relaton/relaton`): autoload in `lib/relaton.rb` + `lib/relaton/<id>/` with `Relaton::<Id>::Processor < Relaton::Core::Processor` | relaton-bib / relaton-render stay separate gems; pubid module feeds `@pubid_flavor` |
+| metanorma-model-<id> | NEVER | — | dead pattern; models live in the owning gem + standoc-models LML monorepo |
+| Docker | Optional | metanorma-docker-private | reproducible builds |
+
+### Flavour gem
+
+| Artifact | Status | Notes |
+|---|---|---|
+| gem `metanorma.yml` (repo root) | Required | `metanorma_name`, org names, `formats` hash, `i18nyaml` map, doctypes, `fonts_manifest`; later: `document_namespace`, `xml_root_tag`, `validate_rng_file`, html/word stylesheets, boilerplate, docid_template |
+| entry + module + version | Required | Registry registration in both, guarded |
+| `processor.rb` | Required | `< Generic::Processor`; routes output formats to IsoDoc classes |
+| `converter.rb` | Required | `< Generic::Converter`, `register_for`, converter wiring |
+| `front.rb`, `front_id.rb` | Required when metadata/identifiers are custom | pubid monogem namespace via `base_pubid` |
+| `cleanup.rb`, `validate.rb` | Required (may start thin) | + `validation_profile/house-style.yml`, `<id>-style.yml` |
+| `boilerplate.adoc` (+ languages) | Required | selected per document language |
+| RNG set | Required eventually | root grammar + copied base set; declared via `validate_rng_file` |
+| `document.rb` + `document/` | Required | lutaml-model `Serializable` classes; ends with `Metanorma::Core::Flavors.register(Flavor.new(name:, gem:, model_root:, pubid_module:, renderers:))`; mapping blocks only, never hand-rolled to_h/from_h |
+| `registers.rb` | Required | `Lutaml::Model::Register.new(:<id>_document, fallback: [...])` |
+| `html.rb` + renderer | Required for flavour HTML | `< <Base>::Html::Renderer < Metanorma::Html::StandardRenderer`; registered in Flavors renderers |
+| `citation_style.rb`, `label_style.lml` | Optional | relaton-render facade; LADL (bsi-only) |
+
+### Client publication data (grounds pubid/relaton)
+
+- Identifier-scheme research BEFORE the pubid decision: enumerate the
+  client's series from their public catalogue / correction-service
+  pages. BSH example: bsh.de's Berichtigungsservice Bücher page
+  enumerates the BSH-Nr. series (20061 Nordsee-Handbuch SO, 20031
+  Ostsee-Handbuch SW, 20001 Brücke und Kartenhaus, 4001/4003
+  Leuchtfeuerverzeichnisse, 5000 Funkdienst, 2155, 2011, 2010, 20005).
+- Relaton dataset: scrape the publication catalogue into the
+  designated private repo; records cite source URL + fetch date.
+  Guardrails: public data only; robots.txt/ToS; rate limits; client
+  copyright stays with the client.
+
+### Rendering methodology (2026-12)
+
+- HTML (latest): `Metanorma::Html` Liquid harness in metanorma-document
+  — `BaseRenderer.register_render` exact-class dispatch, Drops,
+  per-flavour `Theme`, renderer chain
+  `<Id>::Html::Renderer < <Base>::Html::Renderer <
+  Metanorma::Html::StandardRenderer`. Complementary to the legacy
+  isodoc fileset, in transition.
+- PDF: XSL-FO `<id>.xsl` per doctype via the mn2pdf gem →
+  `java -jar mn2pdf.jar` (bundles Saxon + FOP); fonts via fontist per
+  `fonts_manifest`; selected by `pdf_stylesheet(docxml)`.
+- DOCX: uniword adapters — model → `Docx::Adapter` → Uniword builders
+  → DOCX/MHTML (`style_mapping.yml` OCP point; see
+  metanorma-iso `lib/isodoc/iso/docx.rb`). Legacy MHTML WordConvert
+  kept through the transition. A flavour may ship no Word output at
+  all (bsi precedent).
+- Phantom repos: `isodoc-html`, `isodoc-word` do not exist.
+
+### CI / release
+
+- `.github/workflows/rake.yml` → `metanorma/ci generic-rake.yml@v1`
+  with `submodules: true`, `pat_token: METANORMA_CI_PAT_TOKEN`.
+- `.github/workflows/release_github_packages.yml` →
+  `metanorma/ci ghpkg-release.yml@v1.1.0`, workflow_dispatch with
+  `next_version` (OWNER supplies; never hand-bump versions).
+- `.github/workflows/automerge.yml` → `generic-automerge.yml@v1`.
+- Rakefile: `bundler/gem_tasks` + RSpec + `IsoDoc::GemTasks.install`.
+
+### Discovery
+
+- metanorma-cli auto-requires any bundled `metanorma-*` gem — private
+  flavours need no allowlist edit.
+- `Metanorma::Core::Flavors` (metanorma-core) is the newer registry;
+  flavours self-register from `document.rb`.
+- Consumers add `gem "metanorma-<id>"` to their Gemfile (+ `gem
+  "rexml"` on Ruby 4 — moxml requires it lazily; Gemfile composition
+  is the owner's call).
+
+## Roadmap template
+
+Phase 0 — owner decision gates (BLOCKING): base chain; ruby version +
+all dep constraints; output formats; languages; pubid/relaton
+contributions (answerable only after client-data research); visibility;
+versions/releases.
+
+Phases: 1 Foundations (repos + skeleton) → 2 Client data research &
+scraping → 3 Document model (front/front_id/cleanup/validate, RNG,
+style, boilerplate, i18n, document/ + registers + Flavors) → 4
+Rendering (isodoc fileset, XSL-FO per doctype, fonts, Liquid theme) →
+5 Ingestion (ceradoc/Coradoc mapping, prototype) → 6 Validation &
+acceptance (roundtrip specs, golden edition match, accessibility) → 7
+CI/release.
+
+Each phase: repos | artifacts | PR sequence | validation gate. Gates:
+rake green incl. roundtrip specs; RNG validation; house-style lint;
+Registry + Flavors smoke tests; per-language builds; font canary;
+golden PDF match.
+
+Rules: never fill owner-only gates yourself; client materials appear
+only as pointers into the designated private repo; every repo under
+the owner org; each phase ends at its gate before the next begins.
