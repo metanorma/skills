@@ -26,6 +26,14 @@ correction conventions, merge verdicts.
 |Manage multi-document Metanorma site repositories: the collection
 manifest, per-edition directory layout, artifact hygiene, and the
 site build/publish pipeline with its STS gate.
+
+|link:skills/metanorma-flavor-setup/[metanorma-flavor-setup]
+|Set up a new Metanorma flavour end to end: gather the client inputs
+(branding guides, fonts, document types, sample documents, pubid
+requirements, relaton data location), choose the repo set
+(`metanorma-{id}`, `mn-samples-{id}`, `mn-templates-{id}`,
+`private-assets-{id}`), develop the pubid, relaton and metanorma
+document models, and roadmap the build with owner gates.
 |===
 
 == Installing
