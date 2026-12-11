@@ -42,6 +42,11 @@ rules in standoc-models#77 are laws.
   kaleidl team's lane). Until that wiring lands, flavours still render
   through the shared engines; do not compensate by hand-rolling
   numbering in flavour code — file it as profile work.
+- **Placement policy (owner)**: a DocumentStyle profile can be private
+  to the flavour gem; a CitationStyle pack prefers public (relaton),
+  private only when too strange to be common; a rhoella locale
+  punctuation profile is likely public. Private flavour gems must not
+  become the home of conventions other flavours need.
 
 ## The generic-chain flavour skeleton (works today)
 

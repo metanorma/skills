@@ -93,6 +93,13 @@ break the setup.
   (`make verify` in standoc-models), citing the governing authority
   (e.g. DIN 820 / the DIR 2 German edition) in provenance comments.
 
+  **Profile placement (owner policy):** a DocumentStyle profile may be
+  **private to the flavour gem**; a CitationStyle pack **prefers public**
+  (relaton), private only when too flavour-strange to be common; a
+  locale punctuation profile (rhoella) is **likely public**. Flavour
+  gems may be private; profile data shared across flavours should not
+  be locked inside them.
+
 6. **Phases.** Foundations (repos + gem skeleton) → client data
    research & scraping → document model → rendering → ingestion →
    validation & acceptance → CI/release. Each phase ends at its
