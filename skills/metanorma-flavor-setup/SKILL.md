@@ -26,6 +26,7 @@ break the setup.
 | Sample documents — input formats (DOCX, PDF, legacy) AND output formats (published editions to validate against) | migration phase; golden validation | mn-samples repo |
 | pubid requirements (identifier series, prefixes, edition conventions) | pubid decision (D5) | pubid monogem (if any) |
 | relaton data location (client catalogue site, existing datasets) | relaton decision (D6) | relaton dataset (private), relaton monogem (if any) |
+| Reading conventions per language — numbering/label scheme, punctuation (quote/terminator forms), citation forms | DocumentStyle profile, rhoella punctuation profile, relaton citation pack | standoc-models `document-style/`, rhoella `profiles/punctuation/`, relaton `i18n/` |
 
 2. **Ground pubid/relaton in client reality.** Before D5/D6 are
    answerable: enumerate the client's identifier series from their
@@ -51,8 +52,27 @@ break the setup.
 
    All under the `metanorma` org — never personal accounts.
 
-5. **Models.** Three model layers, current architecture (2026-12):
+5. **Models.** Four model layers, current architecture (2026-12):
 
+- **DocumentStyle** — how the document *reads*: numbering, labels, xrefs,
+  placement of clauses/figures/tables/notes/lists. Pure data in the
+  **standoc-models** profiles (`document-style/*.yml` against the
+  `document_style/*.lml` schema), evaluated by the **kaleidl** engine.
+  This is where a flavour's numbering scheme lives (e.g. the Handbuch's
+  lettered parts `A`, `A 1`, `A 1.1` = a named `clause_prefixed`-style
+  alternative with `ancestor_join` and part-scoped restart). Laws: it is
+  data evaluated by generic renderers — never flavour code, never XSL;
+  punctuation bytes live in **rhoella**, never DocumentStyle; the decimal
+  sign lives in DocumentStyle's `numbers:` slot, never rhoella.
+- **rhoella** — locale punctuation grammar per written-language code
+  (quote kinds, terminator placement, nesting, spacing;
+  `profiles/punctuation/{jpn-Jpan,zho-Hans,eng-Latn,…}.yml`), consumed as
+  l10n config, never render logic.
+- **CitationStyle** — how bibliographic references are assembled:
+  relaton engine styles + per-language packs (`relaton/relaton
+  i18n/*.yml`); the flavour adds a facade only when it must deviate
+  (`Metanorma::<F>::CitationStyle < Relaton::Render::General`, bsi/iho
+  precedent).
 - **pubid** — in-tree contribution to the pubid monogem:
   `lib/pubid/<id>.rb` + `lib/pubid/<id>/` + `Pubid::Registry.register`.
   Per-org gems are frozen legacy.
@@ -66,6 +86,13 @@ break the setup.
   `Metanorma::Core::Flavors.register`. `metanorma-model-<id>` gems are
   dead — never create one.
 
+  Profile gaps are normal and are real work: German exists in none of
+  the three layers yet (no `de` DocumentStyle profile, no `deu-Latn`
+  rhoella punctuation profile, no relaton German citation pack) — a
+  German-language flavour needs those profiles authored and verified
+  (`make verify` in standoc-models), citing the governing authority
+  (e.g. DIN 820 / the DIR 2 German edition) in provenance comments.
+
 6. **Phases.** Foundations (repos + gem skeleton) → client data
    research & scraping → document model → rendering → ingestion →
    validation & acceptance → CI/release. Each phase ends at its
@@ -77,6 +104,13 @@ break the setup.
 
 ## Rules that decide success
 
+- **"How the document reads" is data, never code.** Numbering, labels,
+  xref placement, caption forms: a DocumentStyle profile in
+  standoc-models, evaluated by kaleidl in generic renderers — never
+  flavour code, isodoc overlays, or XSL. Punctuation bytes: rhoella
+  profiles. Citations: relaton packs/facades. Ground rules and the
+  provenance tiers (prescribed / current_flavour / authored_default /
+  document) are laws — see metanorma/standoc-models#77.
 - **Ground identifiers in the client's site, not imagination.** The
   catalogue and correction-service pages enumerate the series; scrape
   before you model.

@@ -4,6 +4,44 @@ Verified against the live stack (2026-12): metanorma-bsi v1.8.1,
 metanorma-generic, metanorma-iho, the pubid/relaton monorepos,
 metanorma-document, metanorma-core. Required = every flavour;
 Optional = flavour's choice; Decision = owner gate.
+How-the-document-reads architecture: metanorma/standoc-models#77.
+
+## How the document reads — DocumentStyle, kaleidl, rhoella, CitationStyle
+
+Four pieces decide how a document reads. Keep them MECE; the ground
+rules in standoc-models#77 are laws.
+
+| Concern | Home | Never in |
+|---|---|---|
+| Numbering/labels/xrefs/placement | standoc-models `document-style/*.yml` | flavour gems, isodoc, XSL |
+| Autonumbering evaluation | kaleidl | metanorma core, renderers |
+| Locale punctuation (quotes, terminators, spacing) | rhoella `profiles/punctuation/*.yml` | DocumentStyle, relaton packs |
+| Citation assembly + citation punctuation | relaton (CitationStyle packs/facades) | isodoc i18n overlays |
+| Numbers convention (decimal sign) | DocumentStyle `numbers:` slot | rhoella profiles |
+| Name forms (CJK joining, initials) | relaton NameFormRules | renderers |
+
+- Schema (`standoc/models/standard_document/document_style/*.lml`):
+  **NumberingRule** (`pattern` `%1`..`%n`, `ancestor_join` to
+  `max_depth`, `restart` scopes, named `alternative` numbering systems —
+  the document selects by name, e.g. ISO's `clause_prefixed`);
+  **LabelRule** (`template`, `title_separator`, `standalone_line`,
+  `unnumbered_when_single`, `continuation`); **ListHierarchy**;
+  `note_to_entry` is its own object everywhere.
+- Provenance tiers on every rule: `prescribed` (cite the clause),
+  `current_flavour`, `authored_default`, `document` (the instance
+  selects among admitted forms; it never invents names).
+- Profiles shipped: `gb-2020.yml`, `jis-2019.yml`, `en-iso.yml`.
+  rhoella punctuation: `jpn-Jpan`, `zho-Hans`, `zho-Hant-*`, `eng-Latn`.
+  relaton packs: `ja`, `zh`, `zh-Hant`. **No German anywhere yet** — a
+  German-language flavour authors a `de` DocumentStyle profile, a
+  `deu-Latn` rhoella punctuation profile (German quotes „ “, terminator
+  placement) and a relaton German citation pack, citing the governing
+  authority (DIN 820 / the DIR 2 German edition) in provenance
+  comments, verified with `make verify` in standoc-models.
+- kaleidl consumes the profiles (consumer wiring: kaleidl#34 — the
+  kaleidl team's lane). Until that wiring lands, flavours still render
+  through the shared engines; do not compensate by hand-rolling
+  numbering in flavour code — file it as profile work.
 
 ## The generic-chain flavour skeleton (works today)
 
