@@ -1,10 +1,11 @@
 # Flavour setup reference
 
-Verified against the live stack (2026-12): metanorma-bsi v1.8.1,
-metanorma-generic, metanorma-iho, the pubid/relaton monorepos,
-metanorma-document, metanorma-core. Required = every flavour;
-Optional = flavour's choice; Decision = owner gate.
-How-the-document-reads architecture: metanorma/standoc-models#77.
+Verified against the live stack (2026-12, metanorma 3.0.1 consolidated
+gem): metanorma-bsi v1.8.1, metanorma-generic, metanorma-iho, the
+pubid/relaton monorepos, metanorma-document 0.5.31, metanorma-core
+0.2.16. Required = every flavour; Optional = flavour's choice; Decision
+= owner gate. How-the-document-reads architecture:
+metanorma/standoc-models#77.
 
 ## How the document reads — DocumentStyle, kaleidl, rhoella, CitationStyle
 
@@ -30,18 +31,43 @@ rules in standoc-models#77 are laws.
 - Provenance tiers on every rule: `prescribed` (cite the clause),
   `current_flavour`, `authored_default`, `document` (the instance
   selects among admitted forms; it never invents names).
-- Profiles shipped: `gb-2020.yml`, `jis-2019.yml`, `en-iso.yml`.
-  rhoella punctuation: `jpn-Jpan`, `zho-Hans`, `zho-Hant-*`, `eng-Latn`.
-  relaton packs: `ja`, `zh`, `zh-Hant`. **No German anywhere yet** — a
-  German-language flavour authors a `de` DocumentStyle profile, a
-  `deu-Latn` rhoella punctuation profile (German quotes „ “, terminator
-  placement) and a relaton German citation pack, citing the governing
-  authority (DIN 820 / the DIR 2 German edition) in provenance
-  comments, verified with `make verify` in standoc-models.
-- kaleidl consumes the profiles (consumer wiring: kaleidl#34 — the
-  kaleidl team's lane). Until that wiring lands, flavours still render
-  through the shared engines; do not compensate by hand-rolling
-  numbering in flavour code — file it as profile work.
+- Profiles shipped: DocumentStyle `gb-2020.yml`, `jis-2019.yml`,
+  `en-iso.yml` (+ flavour-private `de-bsh.yml`). rhoella punctuation:
+  `jpn-Jpan`, `zho-Hans`, `zho-Hant-*`, `eng-Latn`, `fra-Latn`,
+  `spa-Latn`, `rus-Cyrl`, `ara-Arab`, `est-Latn`, `deu-Latn`.
+  relaton packs: `ja`, `zh`, `zh-Hant`, `de`. A German-language flavour
+  now grounds itself in: `standoc-models document-style/de-bsh.yml`
+  (flavour-private DocumentStyle), rhoella `deu-Latn` (DIN 5008 quotes
+  „ “ / ‚ ‘, Gedankenstrich, boundary spacing), relaton `de.yml` (Aufl.,
+  Bd., H., S., Hrsg., Monate). Cite the governing authority (DIN 820 /
+  the DIR 2 German edition) in provenance comments; verify with
+  `make verify` in standoc-models.
+- **LADL labelling wiring is LIVE (metanorma-document ≥ 0.5.19,
+  kaleidl ≥ 0.1.14):** the harness auto-loads the flavour's
+  `lib/metanorma/<id>/label_style.lml` via
+  `Metanorma::Html::LabelProfile.path_for(<id>)` and labels the parsed
+  document model through `Metanorma::Html::Labeller` →
+  `Kaleidl::Engine` (a native gem). The projection is typed (model
+  classes, not feature probes). Two gates keep isodoc's numbers in
+  place until parity: `LabelProfile::KALEIDL_FLAVORS` (in
+  metanorma-document; membership is an upstream parity decision, do
+  not self-add) and the template join — LADL patterns join ancestors
+  with `%pn` (uniform `.`); a printed mixed join like BSH's
+  `A 1` / `Abb. B 1.1` (letter + space + dot chain) is not yet
+  expressible — record it as an `authored_default` provenance note in
+  both the DocumentStyle profile and the `.lml` header comment.
+- **rhoella punctuation binding (metanorma ≥ 3.0.1):**
+  `Converter#punctuation_binding(node)` (standoc,
+  `lib/metanorma/converter/init.rb`) reads the document attributes
+  `:punctuation-profile:` / `:punctuation-variant:`. A flavour whose
+  language needs a default profile overrides it and falls back to
+  `super` when the document sets its own:
+  `def punctuation_binding(node); super ||
+    { "de" => { profile: "deu-Latn" } }[(node.attr("language") || @lang).to_s]; end`.
+  The binding flows `Metanorma::Core::Isodoc.init(punctuation:)` →
+  `init_i18n` → `IsoDoc::I18n#merge_punctuation` (rhoella marks overlay
+  the i18n pack under the caller's i18nyaml — the document always
+  wins).
 - **Placement policy (owner)**: a DocumentStyle profile can be private
   to the flavour gem; a CitationStyle pack prefers public (relaton),
   private only when too strange to be common; a rhoella locale
@@ -59,9 +85,11 @@ implementations, both working end to end: **metanorma-oiml** (the
 pattern) and **metanorma-bsh** (generic-chain, specs green, full sample
 build). Everything lives under `lib/metanorma/<id>/`:
 
-- gemspec: base-flavour gem + `pubid` + `uniword` (DOCX) constraints =
-  OWNER; `allowed_push_host` = `https://rubygems.pkg.github.com/metanorma`;
-  `rubygems_mfa_required`.
+- gemspec: the **consolidated `metanorma` gem** (`~> 3.0.1` — folds
+  `isodoc`, `metanorma-standoc`, `metanorma-core`, `metanorma-generic`,
+  `metanorma-utils`; do not add those folded gems separately) + `pubid`
+  + `uniword` (DOCX) constraints = OWNER; `allowed_push_host` =
+  `https://rubygems.pkg.github.com/metanorma`; `rubygems_mfa_required`.
 - **`metanorma.yml` at the gem repo root — load-bearing**:
   `Metanorma::<Id>::Configuration < Metanorma::Generic::Configuration`
   auto-loads it on initialize (the `inherited` hook records the
@@ -72,21 +100,27 @@ build). Everything lives under `lib/metanorma/<id>/`:
   `:generic`, which silently collides with the generic processor. Set
   `formats` as an explicit hash (a hash short-circuits the default
   `%w(html doc)` + DummyProcessor merge).
-- entry `lib/metanorma-<id>.rb`: requires converter/cleanup/validate,
-  `metanorma/bsh/document` (the flavor-table registration), version,
-  then `Metanorma::Registry.instance.register(Processor)` behind
+- entry `lib/metanorma-<id>.rb`: requires `metanorma/<id>`, triggers
+  autoload of `Converter`/`Cleanup`/`Validate`/`Document`, then
+  registers `Processor` with `Metanorma::Registry` behind
   `if defined? Metanorma::Registry`.
 - `lib/metanorma/<id>.rb`: `Configuration` subclass + `configure {}`
-  + autoloads for the slices.
+  + `autoload` entries for every child module/class (never
+  `require_relative` inside library code).
 - `converter.rb`: `< Metanorma::Generic::Converter`,
-  `register_for "<id>"`; its converter factories return the flavour's
-  own render slices (never IsoDoc classes).
-- `document.rb`: `Registers::Setup` (lutaml global register
-  `:<id>_document`, fallback to the base family) + `Document::Root`
-  (`lutaml_default_register :<id>_document`) + the one
-  `Metanorma::Core::Flavors.register(Flavor.new(name:, gem:,
-  model_root:, renderers: { html:, doc:, pdf: }, html_engine:
-  :document))` + `Metanorma::Html::Theme.register_themes_dir`.
+  `register_for "<id>"`, includes `Front`, overrides
+  `punctuation_binding(node)` for locale defaults; its converter
+  factories return the flavour's own render slices (never IsoDoc
+  classes).
+- `registers.rb` + `document.rb` + `document/`:
+  `Metanorma::<Id>::Registers.setup` registers `:<id>_document`
+  (fallback `[:standoc_document]`) with any flavour `<ext>` type
+  substitutions (pure lutaml-model, never hand-rolled `to_h`/`from_h`);
+  `Document::Root < Metanorma::Generic::Document::Root` sets
+  `lutaml_default_register :<id>_document`; `document.rb` registers the
+  one `Metanorma::Core::Flavors.register(Flavor.new(name:, gem:,
+  model_root:, processor:, renderers: { html:, doc:, pdf: },
+  html_engine: :document))` + `Metanorma::Html::Theme.register_themes_dir`.
 - `docx.rb` + `docx/render.rb`: Word output through **uniword**
   (`Uniword::Builder::DocumentBuilder` → `Uniword::DocumentWriter`),
   the presentation XML parsed with **moxml** — never Nokogiri. The
@@ -98,18 +132,29 @@ build). Everything lives under `lib/metanorma/<id>/`:
   `options.dig(:mn2pdf, :font_manifest)` passed through.
 - `html.rb` + `html/renderer.rb` + `themes/<id>/theme.yaml`: the
   model-driven renderer `< Metanorma::Html::StandardRenderer` with
+  `@theme_dir = THEME_DIR`, `resolve_theme`, and
   `register_render "Metanorma::<Id>::Document::Root",
   :render_standard_document`.
-- `output.rb`: the compile legs the shared engines serve today (HTML
-  and presentation XML call `IsoDoc::Generic::*Convert` configured with
-  the flavour's own `i18nyaml` paths — shared classes, not flavour
-  IsoDoc subclasses).
+- `output.rb`: HTML routes through the **document-model engine**
+  (`Metanorma::Core::Isodoc.create(:<id>, presxml: false, html_engine:
+  :document, lang:, script:)` → `DocumentHtmlConverter` →
+  `Metanorma::<Id>::Html::Renderer` — `IsoDoc::Generic::HtmlConvert`
+  has been removed); presentation XML calls the shared
+  `IsoDoc::Generic::PresentationXMLConvert` configured with the
+  flavour's `i18nyaml` paths.
+- `label_style.lml`: canonical flavour LADL profile discovered by
+  `Metanorma::Html::LabelProfile.path_for(:<id>)` and evaluated by
+  `Kaleidl` / `Metanorma::Html::Labeller`.
+- `citation_style.rb`: optional `Metanorma::<Id>::CitationStyle <
+  ::Relaton::Render::General` delegating to
+  `::Relaton::Render::Iso690::Renderer` (which loads the language pack
+  from `relaton`).
 - `i18n/<lang>.yaml`: the flavour's document strings, referenced from
   `metanorma.yml i18nyaml:` and `output.rb`.
 - `document-style/<lang>-<id>.yml`: the DocumentStyle profile —
   **may be private to the flavour gem** (owner policy).
-- Compile legs still route through `Processor#output` per format; the
-  harness renderer is registered for the model-driven path.
+- Compile legs route through `Processor#output` per format; HTML runs
+  live on the document-model Liquid harness.
 
 The legacy iho/generic layout — `lib/isodoc/<id>/` thin converter
 subclasses + `Init#i18n_init` + i18n YAMLs under isodoc — is the OLD
@@ -146,7 +191,7 @@ architecture; do not copy it into new flavours.
 | `document.rb` + `document/` | Required | lutaml-model `Serializable` classes; ends with `Metanorma::Core::Flavors.register(Flavor.new(name:, gem:, model_root:, pubid_module:, renderers:))`; mapping blocks only, never hand-rolled to_h/from_h |
 | `registers.rb` | Required | `Lutaml::Model::Register.new(:<id>_document, fallback: [...])` |
 | `html.rb` + renderer | Required for flavour HTML | `< <Base>::Html::Renderer < Metanorma::Html::StandardRenderer`; registered in Flavors renderers |
-| `citation_style.rb`, `label_style.lml` | Optional | relaton-render facade; LADL (bsi-only) |
+| `citation_style.rb`, `label_style.lml` | Optional | relaton-render ISO 690 facade; canonical LADL profile (`LabelProfile.path_for`) |
 
 ### Client publication data (grounds pubid/relaton)
 

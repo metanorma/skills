@@ -86,12 +86,13 @@ break the setup.
   `Metanorma::Core::Flavors.register`. `metanorma-model-<id>` gems are
   dead — never create one.
 
-  Profile gaps are normal and are real work: German exists in none of
-  the three layers yet (no `de` DocumentStyle profile, no `deu-Latn`
-  rhoella punctuation profile, no relaton German citation pack) — a
-  German-language flavour needs those profiles authored and verified
-  (`make verify` in standoc-models), citing the governing authority
-  (e.g. DIN 820 / the DIR 2 German edition) in provenance comments.
+  Profile gaps are normal and are real work: check shipped profiles
+  first (`rhoella` ships `eng-Latn`, `deu-Latn`, `est-Latn`, `fra-Latn`,
+  `spa-Latn`, `rus-Cyrl`, `ara-Arab`, `jpn-Jpan`, `zho-*`; `relaton`
+  ships `ja`, `zh`, `zh-Hant`, `de`). Where a language is missing,
+  author the missing profiles and verify (`make verify` in
+  standoc-models), citing the governing authority (e.g. DIN 820 / the
+  DIR 2 edition) in provenance comments.
 
   **Profile placement (owner policy):** a DocumentStyle profile may be
   **private to the flavour gem**; a CitationStyle pack **prefers public**
