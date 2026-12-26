@@ -1,0 +1,40 @@
+name: flavor-release-check
+
+# Audits skills/metanorma-release/flavors.yml against the metanorma
+# organization: a flavour repository that has a release workflow but is
+# missing from the roster fails the check, as does a roster entry whose
+# workflow disappeared or changed channel.
+#
+# A repository-scoped github.token cannot read private flavour repositories
+# or list the organization; those entries are reported as unverifiable
+# notices and only the public roster is verified. METANORMA_CI_PAT_TOKEN, when
+# available, enables the full check including the private GitHub Packages
+# flavours.
+on:
+  pull_request:
+    paths:
+      - "skills/metanorma-release/**"
+      - ".github/workflows/flavor-release-check.yml"
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+          bundler-cache: false
+
+      - name: Check the flavour release roster
+        env:
+          GH_TOKEN: ${{ secrets.METANORMA_CI_PAT_TOKEN || github.token }}
+        run: |
+          ruby skills/metanorma-release/scripts/flavor_release_inventory.rb --check

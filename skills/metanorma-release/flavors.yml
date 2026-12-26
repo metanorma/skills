@@ -1,0 +1,190 @@
+# Canonical roster of Metanorma flavours and their release channels.
+#
+# The release inventory (scripts/flavor_release_inventory.rb) treats this
+# file as the source of truth: every flavour listed here is checked on every
+# release, whether it is published publicly to RubyGems or privately to
+# GitHub Packages. The drift check flags flavour repositories in the
+# organization that appear with a different channel or are missing here.
+#
+# Fields:
+#   id            flavor identifier (repo is metanorma/metanorma-<id>)
+#   gem           published gem name
+#   channel       rubygems (public, OIDC trusted publishing)
+#                 github-packages (private, PAT-authenticated)
+#   workflow      workflow file under .github/workflows that publishes
+#   input         workflow_dispatch input that carries the next version
+#   version_file  file on the default branch whose VERSION constant is read
+organization: metanorma
+flavor_markers:
+  - "lib/metanorma/<id>/label_style.lml"
+  - "lib/metanorma/<id>/processor.rb"
+  - "lib/metanorma/<id>/document.rb"
+
+repositories:
+  # Public flavours (RubyGems)
+  - id: bipm
+    gem: metanorma-bipm
+    channel: rubygems
+    workflow: release.yml
+    input: next_version
+    version_file: lib/metanorma/bipm/version.rb
+  - id: cc
+    gem: metanorma-cc
+    channel: rubygems
+    workflow: release.yml
+    input: next_version
+    version_file: lib/metanorma/cc/version.rb
+  - id: cie
+    gem: metanorma-cie
+    channel: rubygems
+    workflow: release.yml
+    input: next_version
+    version_file: lib/metanorma/cie/version.rb
+  - id: en
+    gem: metanorma-en
+    channel: rubygems
+    workflow: release.yml
+    input: next_version
+    version_file: lib/metanorma/en/version.rb
+  - id: gb
+    gem: metanorma-gb
+    channel: rubygems
+    workflow: release.yml
+    input: next_version
+    version_file: lib/metanorma/gb/version.rb
+  - id: iec
+    gem: metanorma-iec
+    channel: rubygems
+    workflow: release.yml
+    input: next_version
+    version_file: lib/metanorma/iec/version.rb
+  - id: ieee
+    gem: metanorma-ieee
+    channel: rubygems
+    workflow: release.yml
+    input: next_version
+    version_file: lib/metanorma/ieee/version.rb
+  - id: ietf
+    gem: metanorma-ietf
+    channel: rubygems
+    workflow: release.yml
+    input: next_version
+    version_file: lib/metanorma/ietf/version.rb
+  - id: iho
+    gem: metanorma-iho
+    channel: rubygems
+    workflow: release.yml
+    input: next_version
+    version_file: lib/metanorma/iho/version.rb
+  - id: iso
+    gem: metanorma-iso
+    channel: rubygems
+    workflow: release.yml
+    input: next_version
+    version_file: lib/metanorma/iso/version.rb
+  - id: itu
+    gem: metanorma-itu
+    channel: rubygems
+    workflow: release.yml
+    input: next_version
+    version_file: lib/metanorma/itu/version.rb
+  - id: jcgm
+    gem: metanorma-jcgm
+    channel: rubygems
+    workflow: release.yml
+    input: next_version
+    version_file: lib/metanorma/jcgm/version.rb
+  - id: jis
+    gem: metanorma-jis
+    channel: rubygems
+    workflow: release.yml
+    input: next_version
+    version_file: lib/metanorma/jis/version.rb
+  - id: m3aawg
+    gem: metanorma-m3aawg
+    channel: rubygems
+    workflow: release.yml
+    input: next_version
+    version_file: lib/metanorma/m3aawg/version.rb
+  - id: ogc
+    gem: metanorma-ogc
+    channel: rubygems
+    workflow: release.yml
+    input: next_version
+    version_file: lib/metanorma/ogc/version.rb
+  - id: oiml
+    gem: metanorma-oiml
+    channel: rubygems
+    workflow: release.yml
+    input: next_version
+    version_file: lib/metanorma/oiml/sts/version.rb
+    note: STS flavour; no processor.rb under lib/metanorma/oiml
+  - id: pdfa
+    gem: metanorma-pdfa
+    channel: rubygems
+    workflow: release.yml
+    input: next_version
+    version_file: lib/metanorma/pdfa/version.rb
+  - id: plateau
+    gem: metanorma-plateau
+    channel: rubygems
+    workflow: release.yml
+    input: next_version
+    version_file: lib/metanorma/plateau/version.rb
+  - id: ribose
+    gem: metanorma-ribose
+    channel: rubygems
+    workflow: release.yml
+    input: next_version
+    version_file: lib/metanorma/ribose/version.rb
+  - id: un
+    gem: metanorma-un
+    channel: rubygems
+    workflow: release.yml
+    input: next_version
+    version_file: lib/metanorma/un/version.rb
+
+  # Private flavours (GitHub Packages)
+  - id: bsh
+    gem: metanorma-bsh
+    channel: github-packages
+    workflow: release_github_packages.yml
+    input: next_version
+    version_file: lib/metanorma/bsh/version.rb
+  - id: bsi
+    gem: metanorma-bsi
+    channel: github-packages
+    workflow: release_github_packages.yml
+    input: next_version
+    version_file: lib/metanorma/bsi/version.rb
+  - id: evs
+    gem: metanorma-evs
+    channel: github-packages
+    workflow: release_github_packages.yml
+    input: next_version
+    version_file: lib/metanorma/evs/version.rb
+  - id: nist
+    gem: metanorma-nist
+    channel: github-packages
+    workflow: release_github_packages.yml
+    input: next_version
+    version_file: lib/metanorma/nist/version.rb
+
+# Flavours deliberately out of the release roster. The drift check ignores
+# these repositories when it sees them.
+retired:
+  - id: mpfa
+    repo: metanorma/metanorma-mpfa
+    reason: deprecated; repository archived
+  - id: csa
+    repo: metanorma/metanorma-csa
+    reason: repository archived 2026-12-07
+  - id: generic
+    repo: metanorma/metanorma-generic
+    reason: repository archived 2026-12-12
+  - id: ladl
+    repo: metanorma/metanorma-ladl
+    reason: repository archived 2026-12-22
+  - id: vg
+    repo: metanorma/metanorma-vg
+    reason: repository archived
