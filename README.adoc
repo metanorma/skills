@@ -34,6 +34,13 @@ requirements, relaton data location), choose the repo set
 (`metanorma-{id}`, `mn-samples-{id}`, `mn-templates-{id}`,
 `private-assets-{id}`), develop the pubid, relaton and metanorma
 document models, and roadmap the build with owner gates.
+
+|link:skills/metanorma-release/[metanorma-release]
+|Release every Metanorma flavour, public and private: keep the flavour
+roster (`flavors.yml`) in step with the organization, run the release
+inventory to find what still needs publishing, dispatch the RubyGems and
+GitHub Packages channels with their own inputs, and verify the batch
+covered every flavour.
 |===
 
 == Installing
